@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#070a0f" />
+  <title>RaceBox HUD Pro</title>
+  <style>
+    :root {
+      --bg: #070a0f;
+      --panel: #101621;
+      --panel-2: #172030;
+      --line: #233046;
+      --text: #f3f7fc;
+      --muted: #7e8da4;
+      --green: #00e676;
+      --cyan: #00e5ff;
+      --amber: #ffb300;
+      --red: #ff3d00;
+      --blue: #2979ff;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Top Status Bar ala RaceBox: Kiri Status | Tengah Jam | Kanan GPS */
+    .rb-topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      height: 36px;
+      padding: 0 12px;
+      background: #0b1018;
+      border-bottom: 1px solid var(--line);
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      font-weight: 800;
+    }
+    .rb-top-left { color: var(--cyan); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .rb-top-center { color: var(--text); text-align: center; letter-spacing: 0.06em; }
+    .rb-top-right { text-align: right; color: var(--amber); }
+    .gps-locked { color: var(--green) !important; }
+
+    /* Area Halaman */
+    .rb-main {
+      flex: 1;
+      width: 100%;
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 10px 10px 72px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .screen { display: none; flex-direction: column; gap: 10px; flex: 1; }
+    .screen.active { display: flex; }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+
+    /* Main Menu ala RaceBox */
+    .rb-menu-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .rb-menu-item {
+      width: 100%;
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 14px;
+      color: var(--text);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      cursor: pointer;
+      text-align: left;
+    }
+    .rb-menu-item:active { transform: scale(0.99); border-color: var(--green); }
+    .rb-menu-title { font-size: 16px; font-weight: 900; }
+    .rb-menu-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .rb-menu-arrow { font-size: 18px; font-weight: 900; color: var(--green); }
+
+    /* Race HUD Layout (Portrait Default) */
+    .hud-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex: 1;
+    }
+
+    .hud-speed-card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+
+    .hud-tag {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    .hud-big-num {
+      font-size: clamp(64px, 21vw, 112px);
+      font-weight: 900;
+      line-height: 0.96;
+      letter-spacing: -3px;
+      font-variant-numeric: tabular-nums;
+      margin-top: 2px;
+    }
+
+    .hud-unit {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.2em;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .hud-tele-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .tele-cell {
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 8px 6px;
+      text-align: center;
+    }
+    .tele-lbl { font-size: 10px; font-weight: 700; color: var(--muted); }
+    .tele-val { font-size: 17px; font-weight: 900; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .c-green { color: var(--green); }
+    .c-cyan { color: var(--cyan); }
+    .c-amber { color: var(--amber); }
+
+    .splits-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+    }
+    .split-cell {
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 6px 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .split-cell.done { border-color: rgba(0, 230, 118, 0.55); }
+    .split-cell.done .s-val { color: var(--green); }
+    .s-lbl { color: var(--muted); font-weight: 700; }
+    .s-val { font-weight: 800; font-variant-numeric: tabular-nums; }
+
+    .console-box {
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      line-height: 1.45;
+      max-height: 115px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+    }
+
+    .hud-actions {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr;
+      gap: 8px;
+    }
+
+    .btn {
+      height: 48px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--panel-2);
+      color: var(--text);
+      font-weight: 900;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-green { background: var(--green); border-color: var(--green); color: #051109; }
+    .btn-amber { background: var(--amber); border-color: var(--amber); color: #160e00; }
+    .btn-red { background: var(--red); border-color: var(--red); color: #fff; }
+    .btn-blue { background: var(--blue); border-color: var(--blue); color: #fff; }
+
+    /* Mode Landscape / Layar Miring */
+    @media (orientation: landscape) and (max-height: 540px) {
+      .rb-main { padding: 8px 10px 56px; }
+      .hud-grid {
+        display: grid;
+        grid-template-columns: 1.05fr 1.35fr;
+        gap: 8px;
+        align-items: stretch;
+      }
+      .hud-speed-card { padding: 8px; }
+      .hud-big-num { font-size: clamp(54px, 16vh, 88px); }
+      .splits-grid { grid-template-columns: repeat(3, 1fr); gap: 5px; }
+      .console-box { max-height: 68px; }
+      .btn { height: 42px; font-size: 12px; }
+    }
+
+    /* Bottom Bar ala RaceBox: Back + 4 Menu Utama */
+    .rb-bottombar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 30;
+      height: 56px;
+      background: #0b1018;
+      border-top: 1px solid var(--line);
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    .rb-tab {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 800;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      cursor: pointer;
+    }
+    .rb-tab.active { color: var(--green); background: rgba(0, 230, 118, 0.08); }
+    .rb-tab-ic { font-size: 15px; line-height: 1; }
+  </style>
+</head>
+<body>
+
+  <!-- Top Status Bar -->
+  <header class="rb-topbar">
+    <div id="topLeft" class="rb-top-left">G:0.00 | LEAN:0.0°</div>
+    <div id="topClock" class="rb-top-center">--:--</div>
+    <div id="topGps" class="rb-top-right">NO FIX</div>
+  </header>
+
+  <main class="rb-main">
+
+    <!-- 1. MAIN MENU -->
+    <section id="screen-menu" class="screen active">
+      <div class="card">
+        <div class="hud-tag">MAIN MENU</div>
+        <div style="font-size:17px;font-weight:900;margin-top:2px;">RaceBox HUD Controller</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:2px;">Putar HP ke landscape / miring untuk HUD horizontal.</div>
+      </div>
+
+      <div class="rb-menu-list">
+        <button class="rb-menu-item" onclick="openScreen('drag')">
+          <div>
+            <div class="rb-menu-title">Drag Meter</div>
+            <div class="rb-menu-sub">0-60, 0-100, 0-200 km/h • 60 ft, 201 m, 402 m, 501 m, 1000 m, 1200 m</div>
+          </div>
+          <span class="rb-menu-arrow">›</span>
+        </button>
+
+        <button class="rb-menu-item" onclick="openScreen('lap')">
+          <div>
+            <div class="rb-menu-title">Lap Timer</div>
+            <div class="rb-menu-sub">Set gate Start/Finish • Best lap, lap counter & delta</div>
+          </div>
+          <span class="rb-menu-arrow">›</span>
+        </button>
+
+        <button class="rb-menu-item" onclick="openScreen('history')">
+          <div>
+            <div class="rb-menu-title">History</div>
+            <div class="rb-menu-sub">Riwayat run tersimpan & export / share hasil</div>
+          </div>
+          <span class="rb-menu-arrow">›</span>
+        </button>
+
+        <button class="rb-menu-item" onclick="openScreen('settings')">
+          <div>
+            <div class="rb-menu-title">Settings</div>
+            <div class="rb-menu-sub">Kalibrasi IMU / Lean Angle, tes rem 100-0 & orientasi</div>
+          </div>
+          <span class="rb-menu-arrow">›</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- 2. DRAG METER SCREEN -->
+    <section id="screen-drag" class="screen">
+      <div class="hud-grid">
+        <div class="hud-speed-card">
+          <div id="dragModeBadge" class="hud-tag">DRAG METER • AUTO-START</div>
+          <div id="dragSpeed" class="hud-big-num">0</div>
+          <div class="hud-unit">KM/H</div>
+          <div class="hud-tele-3" style="width:100%;margin-top:10px;">
+            <div class="tele-cell">
+              <div class="tele-lbl">TIME</div>
+              <div id="dragTime" class="tele-val c-green">0.000s</div>
+            </div>
+            <div class="tele-cell">
+              <div class="tele-lbl">DIST</div>
+              <div id="dragDist" class="tele-val">0.0m</div>
+            </div>
+            <div class="tele-cell">
+              <div class="tele-lbl">LEAN</div>
+              <div id="dragLean" class="tele-val c-cyan">0.0°</div>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <div class="card" style="padding:8px;">
+            <div id="splitsGrid" class="splits-grid"></div>
+          </div>
+          <div id="dragLog" class="console-box">Siap. Tekan ARM lalu gas kendaraan.</div>
+          <div class="hud-actions">
+            <button id="btnDragArm" class="btn btn-green" onclick="toggleDrag()">ARM</button>
+            <button class="btn" onclick="openScreen('settings')">100-0</button>
+            <button class="btn btn-blue" onclick="shareCurrent(lastDragSummary || document.getElementById('dragLog').textContent)">SHARE</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. LAP TIMER SCREEN -->
+    <section id="screen-lap" class="screen">
+      <div class="hud-grid">
+        <div class="hud-speed-card">
+          <div class="hud-tag">LAP TIMER • CIRCUIT</div>
+          <div id="lapClock" class="hud-big-num c-green" style="font-size:clamp(46px,15vw,78px);">0.000</div>
+          <div class="hud-unit">CURRENT LAP (S)</div>
+          <div class="hud-tele-3" style="width:100%;margin-top:10px;">
+            <div class="tele-cell">
+              <div class="tele-lbl">LAP</div>
+              <div id="lapCountVal" class="tele-val">0</div>
+            </div>
+            <div class="tele-cell">
+              <div class="tele-lbl">BEST</div>
+              <div id="lapBestVal" class="tele-val c-green">-</div>
+            </div>
+            <div class="tele-cell">
+              <div class="tele-lbl">KM/H</div>
+              <div id="lapSpeedVal" class="tele-val c-cyan">0</div>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <div id="lapLog" class="console-box" style="max-height:165px;flex:1;">Tekan SET GATE di garis Start/Finish.</div>
+          <div class="hud-actions">
+            <button id="btnGate" class="btn btn-green" onclick="toggleLap()">SET GATE</button>
+            <button class="btn" onclick="openScreen('history')">LOG</button>
+            <button class="btn btn-blue" onclick="shareCurrent(document.getElementById('lapLog').textContent)">SHARE</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. HISTORY SCREEN -->
+    <section id="screen-history" class="screen">
+      <div class="card">
+        <div class="hud-tag">HISTORY</div>
+        <div style="font-size:15px;font-weight:900;margin-top:2px;">Sesi Tersimpan</div>
+      </div>
+      <div id="historyContainer" style="display:flex;flex-direction:column;gap:8px;"></div>
+      <div class="hud-actions" style="grid-template-columns:1fr 1fr;">
+        <button class="btn btn-blue" onclick="shareAllHistory()">SHARE SEMUA</button>
+        <button class="btn btn-red" onclick="clearAllHistory()">HAPUS SEMUA</button>
+      </div>
+    </section>
+
+    <!-- 5. SETTINGS & BRAKE 100-0 SCREEN -->
+    <section id="screen-settings" class="screen">
+      <div class="card">
+        <div class="hud-tag">SENSOR & CALIBRATION</div>
+        <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
+          <button class="btn btn-green" style="flex:1;height:40px;font-size:12px;" onclick="requestSensors()">AKTIFKAN SENSOR IMU</button>
+          <button class="btn" style="flex:1;height:40px;font-size:12px;" onclick="zeroLean()">ZERO LEAN (0.0°)</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="hud-tag">BRAKE TEST 100 → 0 KM/H</div>
+        <div class="hud-tele-3" style="margin-top:8px;">
+          <div class="tele-cell">
+            <div class="tele-lbl">SPEED</div>
+            <div id="brakeSpeedVal" class="tele-val c-cyan">0</div>
+          </div>
+          <div class="tele-cell">
+            <div class="tele-lbl">TIME</div>
+            <div id="brakeTimeVal" class="tele-val c-green">0.000s</div>
+          </div>
+          <div class="tele-cell">
+            <div class="tele-lbl">DIST</div>
+            <div id="brakeDistVal" class="tele-val c-amber">0.0m</div>
+          </div>
+        </div>
+        <div id="brakeLog" class="console-box" style="margin-top:8px;">Tekan ARM 100-0, capai >= 100 km/h lalu rem penuh.</div>
+        <div style="margin-top:8px;">
+          <button id="btnBrakeArm" class="btn btn-amber" style="width:100%;height:42px;" onclick="toggleBrake()">ARM 100-0</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Bottom Navigation ala RaceBox -->
+  <nav class="rb-bottombar">
+    <button class="rb-tab" data-screen="menu" onclick="openScreen('menu')">
+      <span class="rb-tab-ic">‹</span><span>Menu</span>
+    </button>
+    <button class="rb-tab" data-screen="drag" onclick="openScreen('drag')">
+      <span class="rb-tab-ic">⚡</span><span>Drag</span>
+    </button>
+    <button class="rb-tab" data-screen="lap" onclick="openScreen('lap')">
+      <span class="rb-tab-ic">↻</span><span>Lap</span>
+    </button>
+    <button class="rb-tab" data-screen="history" onclick="openScreen('history')">
+      <span class="rb-tab-ic">≡</span><span>History</span>
+    </button>
+    <button class="rb-tab" data-screen="settings" onclick="openScreen('settings')">
+      <span class="rb-tab-ic">⚙</span><span>Setup</span>
+    </button>
+  </nav>
+
+  <script>
+    const HIST_KEY = "racebox_hud_pro_history_v1";
+    const SPLITS = [
+      { id: "s60", lbl: "0-60", kind: "spd", v: 60 },
+      { id: "s100", lbl: "0-100", kind: "spd", v: 100 },
+      { id: "s200", lbl: "0-200", kind: "spd", v: 200 },
+      { id: "d60", lbl: "60 ft", kind: "dst", v: 18.288 },
+      { id: "d201", lbl: "201 m", kind: "dst", v: 201 },
+      { id: "d402", lbl: "402 m", kind: "dst", v: 402 },
+      { id: "d501", lbl: "501 m", kind: "dst", v: 501 },
+      { id: "d1000", lbl: "1000 m", kind: "dst", v: 1000 },
+      { id: "d1200", lbl: "1200 m", kind: "dst", v: 1200 }
+    ];
+
+    let currentScreen = "menu";
+    let lastPos = null;
+    let currentG = 0;
+    let rawLean = 0;
+    let leanZero = 0;
+    let lastDragSummary = "";
+
+    // Drag
+    let dragPhase = "IDLE"; // IDLE | ARMED | RUNNING
+    let dragT0 = 0;
+    let dragDist = 0;
+    let dragPrevSpd = 0;
+    let dragPrevSec = 0;
+    let dragHits = {};
+
+    // Lap
+    let lapActive = false;
+    let gate = null;
+    let lapIdx = 0;
+    let lapT0 = 0;
+    let bestLap = Infinity;
+    let inGateZone = false;
+
+    // Brake
+    let brakePhase = "IDLE"; // IDLE | ARMED | RUNNING
+    let brakeAccDist = 0;
+    let brakeStartDist = 0;
+    let brakeT0 = 0;
+
+    function updateClock() {
+      const d = new Date();
+      document.getElementById("topClock").textContent =
+        d.toTimeString().slice(0, 5);
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    function openScreen(name) {
+      currentScreen = name;
+      document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+      document.getElementById("screen-" + name).classList.add("active");
+      document.querySelectorAll(".rb-tab").forEach(t => t.classList.toggle("active", t.dataset.screen === name));
+      if (name === "history") renderHistory();
+    }
+
+    function haversineM(a, b, c, d) {
+      const R = 6371000;
+      const rad = x => (x * Math.PI) / 180;
+      const k = Math.sin(rad(c - a) / 2) ** 2 +
+        Math.cos(rad(a)) * Math.cos(rad(c)) * Math.sin(rad(d - b) / 2) ** 2;
+      return 2 * R * Math.atan2(Math.sqrt(k), Math.sqrt(1 - k));
+    }
+
+    function drawSplits() {
+      document.getElementById("splitsGrid").innerHTML = SPLITS.map(item => {
+        const hit = dragHits[item.id] !== undefined;
+        return `<div class="split-cell ${hit ? "done" : ""}">
+          <span class="s-lbl">${item.lbl}</span>
+          <span class="s-val">${hit ? dragHits[item.id].toFixed(3) + "s" : "---"}</span>
+        </div>`;
+      }).join("");
+    }
+
+    function saveRun(tag, body) {
+      if (!body || !body.trim()) return;
+      const list = JSON.parse(localStorage.getItem(HIST_KEY) || "[]");
+      list.unshift({ time: new Date().toLocaleString("id-ID"), tag, body: body.trim() });
+      localStorage.setItem(HIST_KEY, JSON.stringify(list.slice(0, 40)));
+    }
+
+    function renderHistory() {
+      const list = JSON.parse(localStorage.getItem(HIST_KEY) || "[]");
+      const el = document.getElementById("historyContainer");
+      if (!list.length) {
+        el.innerHTML = `<div class="card" style="color:#7e8da4;font-size:12px;text-align:center;">Belum ada riwayat tersimpan.</div>`;
+        return;
+      }
+      el.innerHTML = list.map(row => `
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;font-size:11px;color:#7e8da4;font-weight:700;margin-bottom:4px;">
+            <span>${row.tag}</span><span>${row.time}</span>
+          </div>
+          <div class="console-box" style="max-height:none;">${row.body}</div>
+        </div>
+      `).join("");
+    }
+
+    function clearAllHistory() {
+      localStorage.removeItem(HIST_KEY);
+      renderHistory();
+    }
+
+    function shareAllHistory() {
+      const list = JSON.parse(localStorage.getItem(HIST_KEY) || "[]");
+      if (!list.length) return alert("Riwayat kosong.");
+      shareCurrent(list.map(r => `[${r.tag} - ${r.time}]\n${r.body}`).join("\n\n"));
+    }
+
+    function toggleDrag() {
+      const btn = document.getElementById("btnDragArm");
+      if (dragPhase === "IDLE") {
+        dragHits = {};
+        drawSplits();
+        dragDist = 0;
+        dragPrevSpd = 0;
+        dragPrevSec = 0;
+        dragPhase = "ARMED";
+        document.getElementById("dragTime").textContent = "0.000s";
+        document.getElementById("dragDist").textContent = "0.0m";
+        document.getElementById("dragLog").textContent = "ARMED — Siap gas. Auto-start >= 2 km/h.";
+        btn.className = "btn btn-amber";
+        btn.textContent = "ARMED";
+      } else {
+        if (dragPhase === "RUNNING" && lastDragSummary) saveRun("DRAG", lastDragSummary);
+        dragPhase = "IDLE";
+        btn.className = "btn btn-green";
+        btn.textContent = "ARM";
+      }
+    }
+
+    function toggleLap() {
+      const btn = document.getElementById("btnGate");
+      if (!lapActive) {
+        if (!lastPos) return alert("Tunggu GPS FIX dulu.");
+        gate = { lat: lastPos.lat, lon: lastPos.lon };
+        lapIdx = 0;
+        bestLap = Infinity;
+        lapT0 = performance.now();
+        inGateZone = true;
+        lapActive = true;
+        document.getElementById("lapCountVal").textContent = "0";
+        document.getElementById("lapBestVal").textContent = "-";
+        document.getElementById("lapLog").textContent = `GATE SET (${gate.lat.toFixed(5)}, ${gate.lon.toFixed(5)})\nLap dimulai...\n`;
+        btn.className = "btn btn-red";
+        btn.textContent = "STOP";
+      } else {
+        lapActive = false;
+        saveRun("LAP", document.getElementById("lapLog").textContent);
+        btn.className = "btn btn-green";
+        btn.textContent = "SET GATE";
+      }
+    }
+
+    function toggleBrake() {
+      const btn = document.getElementById("btnBrakeArm");
+      if (brakePhase === "IDLE") {
+        brakePhase = "ARMED";
+        brakeAccDist = 0;
+        document.getElementById("brakeTimeVal").textContent = "0.000s";
+        document.getElementById("brakeDistVal").textContent = "0.0m";
+        document.getElementById("brakeLog").textContent = "ARMED — Tembus 100 km/h lalu rem penuh.";
+        btn.className = "btn btn-red";
+        btn.textContent = "BATALKAN";
+      } else {
+        brakePhase = "IDLE";
+        btn.className = "btn btn-amber";
+        btn.textContent = "ARM 100-0";
+      }
+    }
+
+    function zeroLean() {
+      leanZero = rawLean;
+      document.getElementById("dragLean").textContent = "0.0°";
+      document.getElementById("topLeft").textContent = `G:${currentG.toFixed(2)} | LEAN:0.0°`;
+    }
+
+    function onLocation(pos) {
+      const { latitude: lat, longitude: lon, accuracy, speed } = pos.coords;
+      const now = performance.now();
+      const gpsEl = document.getElementById("topGps");
+      gpsEl.className = "rb-top-right gps-locked";
+      gpsEl.textContent = `FIX ±${Math.round(accuracy)}m`;
+
+      let kmh = 0;
+      if (typeof speed === "number" && !Number.isNaN(speed) && speed >= 0) kmh = speed * 3.6;
+      else if (lastPos) {
+        const dt = (pos.timestamp - lastPos.ts) / 1000;
+        if (dt > 0) kmh = (haversineM(lastPos.lat, lastPos.lon, lat, lon) / dt) * 3.6;
+      }
+
+      const deltaM = lastPos && kmh > 1.8 ? haversineM(lastPos.lat, lastPos.lon, lat, lon) : 0;
+
+      document.getElementById("dragSpeed").textContent = Math.round(kmh);
+      document.getElementById("lapSpeedVal").textContent = Math.round(kmh);
+      document.getElementById("brakeSpeedVal").textContent = Math.round(kmh);
+
+      if (dragPhase === "ARMED" && kmh >= 2.0) {
+        dragPhase = "RUNNING";
+        dragT0 = now;
+        dragPrevSpd = 0;
+        dragPrevSec = 0;
+        const btn = document.getElementById("btnDragArm");
+        btn.className = "btn btn-red";
+        btn.textContent = "STOP";
+      }
+
+      if (dragPhase === "RUNNING") {
+        const sec = (now - dragT0) / 1000;
+        const prevD = dragDist;
+        dragDist += deltaM;
+        document.getElementById("dragTime").textContent = `${sec.toFixed(3)}s`;
+        document.getElementById("dragDist").textContent = `${dragDist.toFixed(1)}m`;
+
+        let changed = false;
+        for (const s of SPLITS) {
+          if (dragHits[s.id] !== undefined) continue;
+          if (s.kind === "spd" && dragPrevSpd < s.v && kmh >= s.v) {
+            dragHits[s.id] = dragPrevSec + ((s.v - dragPrevSpd) / Math.max(0.001, kmh - dragPrevSpd)) * (sec - dragPrevSec);
+            changed = true;
+          } else if (s.kind === "dst" && prevD < s.v && dragDist >= s.v) {
+            dragHits[s.id] = dragPrevSec + ((s.v - prevD) / Math.max(0.001, dragDist - prevD)) * (sec - dragPrevSec);
+            changed = true;
+          }
+        }
+        if (changed) drawSplits();
+
+        const parts = [`${dragDist.toFixed(1)}m / ${sec.toFixed(2)}s`];
+        SPLITS.forEach(s => { if (dragHits[s.id] !== undefined) parts.push(`${s.lbl}:${dragHits[s.id].toFixed(3)}s`); });
+        lastDragSummary = parts.join(" | ");
+        document.getElementById("dragLog").textContent = lastDragSummary;
+        dragPrevSpd = kmh;
+        dragPrevSec = sec;
+      }
+
+      if (lapActive && gate) {
+        const lapMs = now - lapT0;
+        document.getElementById("lapClock").textContent = (lapMs / 1000).toFixed(3);
+        const dG = haversineM(lat, lon, gate.lat, gate.lon);
+        if (dG < 12 && !inGateZone && lapMs > 5000) {
+          inGateZone = true;
+          lapIdx++;
+          let delta = "BEST";
+          if (bestLap !== Infinity) {
+            const diff = (lapMs - bestLap) / 1000;
+            delta = diff <= 0 ? `${diff.toFixed(3)}s` : `+${diff.toFixed(3)}s`;
+          }
+          if (lapMs < bestLap) bestLap = lapMs;
+          lapT0 = now;
+          document.getElementById("lapCountVal").textContent = lapIdx;
+          document.getElementById("lapBestVal").textContent = (bestLap / 1000).toFixed(3);
+          document.getElementById("lapLog").textContent += `Lap ${lapIdx}: ${(lapMs / 1000).toFixed(3)}s (${delta})\n`;
+        } else if (dG >= 18) inGateZone = false;
+      }
+
+      if (brakePhase !== "IDLE") {
+        brakeAccDist += deltaM;
+        if (brakePhase === "ARMED" && kmh >= 100) {
+          brakePhase = "RUNNING";
+          brakeStartDist = brakeAccDist;
+          brakeT0 = now;
+          document.getElementById("brakeLog").textContent = "100 KM/H TERCAPAI — Rem penuh sampai 0 km/h!";
+        } else if (brakePhase === "RUNNING") {
+          const bSec = (now - brakeT0) / 1000;
+          const bDist = Math.max(0, brakeAccDist - brakeStartDist);
+          document.getElementById("brakeTimeVal").textContent = `${bSec.toFixed(3)}s`;
+          document.getElementById("brakeDistVal").textContent = `${bDist.toFixed(1)}m`;
+          if (kmh <= 1.0) {
+            const res = `100-0 -> Waktu: ${bSec.toFixed(3)}s | Jarak: ${bDist.toFixed(2)}m`;
+            document.getElementById("brakeLog").textContent = res;
+            saveRun("BRAKE", res);
+            brakePhase = "IDLE";
+            document.getElementById("btnBrakeArm").className = "btn btn-amber";
+            document.getElementById("btnBrakeArm").textContent = "ARM 100-0";
+          }
+        }
+      }
+
+      lastPos = { lat, lon, ts: pos.timestamp };
+    }
+
+    function attachMotion() {
+      window.addEventListener("devicemotion", e => {
+        const a = e.acceleration || e.accelerationIncludingGravity;
+        if (!a || a.x === null) return;
+        const mag = Math.hypot(a.x || 0, a.y || 0, a.z || 0);
+        currentG = e.acceleration ? mag / 9.81 : Math.max(0, (mag - 9.81) / 9.81);
+        document.getElementById("topLeft").textContent = `G:${currentG.toFixed(2)} | LEAN:${(rawLean - leanZero).toFixed(1)}°`;
+      });
+      window.addEventListener("deviceorientation", e => {
+        if (typeof e.gamma === "number") {
+          rawLean = e.gamma;
+          const deg = (rawLean - leanZero).toFixed(1);
+          document.getElementById("dragLean").textContent = `${deg}°`;
+          document.getElementById("topLeft").textContent = `G:${currentG.toFixed(2)} | LEAN:${deg}°`;
+        }
+      });
+    }
+
+    async function requestSensors() {
+      if (typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function") {
+        await DeviceMotionEvent.requestPermission();
+        if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
+          await DeviceOrientationEvent.requestPermission();
+        }
+      }
+      attachMotion();
+      alert("Sensor IMU & Lean aktif.");
+    }
+
+    async function shareCurrent(text) {
+      const payload = (text || "") + "\n\nRaceBox HUD Pro";
+      if (navigator.share) {
+        try { await navigator.share({ title: "RaceBox HUD Pro", text: payload }); return; } catch (_) {}
+      }
+      try { await navigator.clipboard.writeText(payload); alert("Disalin ke clipboard."); } catch (_) { alert(payload); }
+    }
+
+    if ("geolocation" in navigator) {
+      navigator.geolocation.watchPosition(onLocation, err => {
+        const gpsEl = document.getElementById("topGps");
+        gpsEl.className = "rb-top-right";
+        gpsEl.textContent = err.message.toUpperCase();
+      }, { enableHighAccuracy: true, maximumAge: 100, timeout: 8000 });
+    }
+
+    if (typeof DeviceMotionEvent === "undefined" || typeof DeviceMotionEvent.requestPermission !== "function") {
+      attachMotion();
+    }
+
+    drawSplits();
+  </script>
+</body>
+</html>

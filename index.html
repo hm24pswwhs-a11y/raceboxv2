@@ -4,10 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=1024, user-scalable=no" />
   <meta name="theme-color" content="#050608" />
-  <title>RaceBox</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet" />
+  <title>Racebox</title>
   <style>
     :root {
       --bg: #050608;
@@ -19,8 +16,8 @@
       --muted: #9aa4b5;
       --green: #22e56b;
       --amber: #ffb703;
-      --font-ui: 'Chakra Petch', ui-sans-serif, system-ui, -apple-system, sans-serif;
-      --font-num: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      --font-ui: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      --font-num: ui-monospace, SFMono-Regular, Menlo, monospace;
     }
 
     * {
@@ -43,21 +40,21 @@
       overflow: hidden;
     }
 
-    /* Bingkai Landscape & Mode Desktop Otomatis (List Merah RaceBox) */
+    /* Bingkai Landscape & Mode Desktop Otomatis (List Merah Racebox) */
     .shell {
       width: 96vw;
-      max-width: 920px;
+      max-width: 940px;
       aspect-ratio: 2.15 / 1;
       min-height: 360px;
       background: linear-gradient(180deg, #17191e 0%, #0b0d10 100%);
       border: 3px solid var(--red);
       box-shadow: 0 0 22px var(--red-glow), inset 0 0 14px rgba(229, 25, 25, 0.2);
-      border-radius: 36px;
-      padding: 12px 16px;
+      border-radius: 38px;
+      padding: 12px 18px;
       display: grid;
-      grid-template-columns: 64px 1fr 64px;
+      grid-template-columns: 74px 1fr 74px;
       align-items: center;
-      gap: 12px;
+      gap: 14px;
     }
 
     .btn-col {
@@ -69,19 +66,19 @@
     }
 
     .hw-btn {
-      width: 52px;
-      height: 52px;
+      width: 62px;
+      height: 62px;
       border-radius: 50%;
-      border: 2px solid #454a54;
-      background: radial-gradient(circle at 35% 30%, #2c3038, #121418);
-      color: #dbe3f0;
-      font-size: 18px;
+      border: 2.5px solid #4c5260;
+      background: radial-gradient(circle at 35% 30%, #323742, #12151b);
+      color: #e4eaf5;
+      font-size: 21px;
       font-weight: 900;
       display: flex;
       align-items: center;
       justify-content: center;
       cursor: pointer;
-      box-shadow: inset 0 1px 2px rgba(255,255,255,0.18), 0 4px 10px rgba(0,0,0,0.65);
+      box-shadow: inset 0 2px 3px rgba(255,255,255,0.2), 0 5px 12px rgba(0,0,0,0.7);
     }
 
     .hw-btn:active {
@@ -300,6 +297,13 @@
         max-width: none;
         height: 86dvw;
         min-height: 0;
+        grid-template-columns: 62px 1fr 62px;
+        gap: 10px;
+      }
+      .hw-btn {
+        width: 48px;
+        height: 48px;
+        font-size: 17px;
       }
     }
   </style>
@@ -412,7 +416,7 @@
 
   <script>
     const $ = id => document.getElementById(id);
-    const HIST_KEY = "timerbox_pro_hist_v1";
+    const HIST_KEY = "racebox_hist_v1";
 
     const MAIN_ITEMS = ["Lap Timer", "Drag Meter", "History", "Settings"];
     const DRAG_ITEMS = ["Speed", "Distance", "Custom", "Track - 201 m", "Walk Test"];
@@ -477,7 +481,7 @@
         gps: "GPS",
         history: "History"
       };
-      $("topTitle").textContent = titles[name] || "RaceBox";
+      $("topTitle").textContent = titles[name] || "Racebox";
       renderLists();
       if (name === "history") renderHistory();
     }

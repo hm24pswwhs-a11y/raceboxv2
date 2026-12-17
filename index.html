@@ -20,10 +20,8 @@
     .top{display:flex;justify-content:space-between;align-items:center;gap:6px;font-family:monospace;font-size:11px;font-weight:800}
     .gps-w{color:var(--am)}.gps-ok{color:var(--gr)}.imu{color:var(--cy)}
     .gps-ref{padding:4px 8px;border-radius:6px;border:1px solid #384152;background:#1e2430;color:var(--cy);font-size:10px;font-weight:900;cursor:pointer}
-    .gps-ref:active{background:#2a3344;border-color:var(--gr);color:var(--gr)}
     .nav-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
     .nav-b{height:34px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--tx);font-size:11px;font-weight:900;cursor:pointer}
-    .nav-b:active{opacity:.8}
     .nav-b.ok{background:var(--gr);border-color:var(--gr);color:#041209}
     .nav-b.bk{background:#252f42;color:var(--am)}
     .menu-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
@@ -49,7 +47,6 @@
     .log{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-family:monospace;font-size:11px;max-height:60px;overflow-y:auto;white-space:pre-wrap}
     .acts{display:grid;grid-template-columns:2fr 1fr 1fr;gap:5px}
     .btn{height:40px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--tx);font-size:11px;font-weight:900;cursor:pointer}
-    .btn:active{opacity:.82}
     .b-gr{background:var(--gr);border-color:var(--gr);color:#041209}
     .b-am{background:var(--am);border-color:var(--am);color:#140c00}
     .b-rd{background:var(--red);border-color:var(--red);color:#fff}
@@ -60,14 +57,14 @@
 <body>
   <div class="frame">
     <div class="col">
-      <button type="button" class="pad" id="pUp" title="Atas / Geser">▲</button>
-      <button type="button" class="pad" id="pDn" title="Bawah / Geser">▼</button>
+      <button type="button" class="pad" id="pUp">▲</button>
+      <button type="button" class="pad" id="pDn">▼</button>
     </div>
 
     <div class="lcd">
       <div class="top">
         <span id="gpsSt" class="gps-w">GPS: MENCARI</span>
-        <button type="button" class="gps-ref" id="bGpsRef" title="Segarkan ulang sinyal GPS">GPS↻</button>
+        <button type="button" class="gps-ref" id="bGpsRef">GPS↻</button>
         <span id="imuSt" class="imu">G:0.00 | LEAN:0.0°</span>
       </div>
 
@@ -97,7 +94,7 @@
           <div class="box"><div id="l3" class="lbl">STATE</div><div id="v3" class="val am">STANDBY</div></div>
         </div>
         <div id="spGrid" class="splits"></div>
-        <div id="log" class="log">Tekan OK untuk ARM/MULAI. Tekan GPS↻ jika GPS lambat merespons.</div>
+        <div id="log" class="log">Menunggu sinyal GPS... Tekan GPS↻ bila perlu.</div>
         <div class="acts">
           <button type="button" id="bArm" class="btn b-gr">OK / ARM</button>
           <button type="button" id="bImu" class="btn">IMU</button>
@@ -107,8 +104,8 @@
     </div>
 
     <div class="col">
-      <button type="button" class="pad" id="pLt" title="Kiri">◀</button>
-      <button type="button" class="pad" id="pRt" title="Kanan">▶</button>
+      <button type="button" class="pad" id="pLt">◀</button>
+      <button type="button" class="pad" id="pRt">▶</button>
     </div>
   </div>
 
@@ -127,11 +124,11 @@
     ];
 
     let view="MENU", menuSel=0, mode="DRAG", fIdx=4, state="STANDBY";
-    let watchId=null, lastPt=null, lastMs=0, hz=0, targetKmh=0, showKmh=0, topKmh=0;
+    let watchId=null, lastPt=null, lastMs=0, pktCount=0, nowKmh=0, topKmh=0;
     let t0=0, dist=0, pDist=0, pKmh=0, pSec=0, hits={};
     let gate=null, laps=0, lapT0=0, bestLap=Infinity, inGate=false, lastLap=0;
     let brkArmed=false, brkBase=0, brkT0=0, brkSec=0, brkDist=0;
-    let gNow=0, rawLean=0, leanZero=0, summary="", lastSpdStr="", lastImuStr="", lastSplitSig="";
+    let gNow=0, rawLean=0, leanZero=0, summary="";
 
     const distM = (a,b,c,d) => {
       const R=6371000, r=x=>x*Math.PI/180, k=Math.sin(r(c-a)/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(r(d-b)/2)**2;
@@ -153,7 +150,7 @@
 
     function enterSelectedMenu(){
       mode = MENU_ITEMS[menuSel].id;
-      state="STANDBY"; brkArmed=false; hits={}; dist=pDist=pKmh=pSec=0; brkSec=brkDist=lastLap=0; lastSplitSig="";
+      state="STANDBY"; brkArmed=false; hits={}; dist=pDist=pKmh=pSec=0; brkSec=brkDist=lastLap=0;
       view="HUD"; $("menuView").style.display="none"; $("hudView").style.display="flex";
       $("spGrid").style.display = mode==="DRAG" ? "grid" : "none";
       const map = {
@@ -163,8 +160,8 @@
         SPEEDO:["LIVE SPEEDO • KM/H","TOP KM/H","G-FORCE"]
       }[mode];
       [$("mSub").textContent, $("l1").textContent, $("l2").textContent] = map;
-      syncHudBtn(); renderSplits(true);
-      $("log").textContent = mode==="LAP" ? "Tekan OK untuk SET GATE di garis Start/Finish." : "Tekan OK untuk ARM/MULAI. Tekan BACK untuk kembali.";
+      syncHudBtn(); renderSplits();
+      $("log").textContent = mode==="LAP" ? "Tekan OK untuk SET GATE." : "Tekan OK untuk ARM/MULAI. Tekan BACK untuk kembali.";
     }
 
     function goBack(){
@@ -185,19 +182,19 @@
       if(state==="STANDBY"){
         hits={}; dist=pDist=pKmh=pSec=0; brkArmed=false; brkSec=brkDist=0;
         if(mode==="LAP"){
-          if(!lastPt){ $("log").textContent="Tunggu GPS lock dulu atau tekan GPS↻."; return; }
+          if(!lastPt){ $("log").textContent="Belum ada titik GPS. Tekan GPS↻ atau pindah ke area terbuka."; return; }
           gate={lat:lastPt.lat,lon:lastPt.lon}; laps=0; bestLap=Infinity; lastLap=0; lapT0=performance.now(); inGate=true; state="RUNNING";
           $("log").textContent=`Gate: ${gate.lat.toFixed(5)}, ${gate.lon.toFixed(5)}\n`;
         } else if(mode==="SPEEDO"){
-          topKmh=targetKmh; state="RUNNING"; $("log").textContent="Top speed di-reset.";
+          topKmh=nowKmh; state="RUNNING"; $("log").textContent="Top speed di-reset.";
         } else {
           state="ARMED";
-          $("log").textContent = mode==="DRAG" ? "ARMED — Gas mulai >= 3.0 km/h." : "ARMED — Tembus >= 100 km/h lalu rem penuh.";
+          $("log").textContent = mode==="DRAG" ? "ARMED — Mulai gas >= 3.0 km/h." : "ARMED — Capai >= 100 km/h lalu rem penuh.";
         }
       } else {
         state="STANDBY"; brkArmed=false; $("log").textContent="Sesi dihentikan.";
       }
-      syncHudBtn(); renderSplits(true);
+      syncHudBtn(); renderSplits();
     }
 
     function moveDir(delta){
@@ -206,11 +203,11 @@
         renderMenu();
       } else {
         fIdx = (fIdx + delta + TARGETS.length) % TARGETS.length;
-        renderSplits(true);
+        renderSplits();
       }
     }
 
-    function renderSplits(force=false){
+    function renderSplits(){
       const sel=TARGETS[fIdx], now=performance.now();
       let fValTxt="0.000", fTitleTxt=sel.l;
       if(mode==="DRAG"){
@@ -229,38 +226,42 @@
       $("fTitle").textContent = fTitleTxt;
       $("fVal").textContent = fValTxt;
 
-      if(mode!=="DRAG") return;
-      const sig = `${fIdx}|${fValTxt}|` + TARGETS.map(t => hits[t.id]!==undefined ? hits[t.id].toFixed(3) : "-").join(",");
-      if(!force && sig === lastSplitSig) return;
-      lastSplitSig = sig;
-
-      $("spGrid").innerHTML = TARGETS.map((t,i) => {
-        const v = hits[t.id];
-        return `<button type="button" class="sp ${i===fIdx?"sel":""} ${v!==undefined?"hit":""}" data-sidx="${i}"><span>${t.l}</span><span>${v!==undefined?v.toFixed(3)+"s":"---"}</span></button>`;
-      }).join("");
-      $("spGrid").querySelectorAll(".sp").forEach(el => {
-        el.onclick = () => { fIdx = Number(el.dataset.sidx); renderSplits(true); };
-      });
+      if(mode==="DRAG"){
+        $("spGrid").innerHTML = TARGETS.map((t,i) => {
+          const v = hits[t.id];
+          return `<button type="button" class="sp ${i===fIdx?"sel":""} ${v!==undefined?"hit":""}" data-sidx="${i}"><span>${t.l}</span><span>${v!==undefined?v.toFixed(3)+"s":"---"}</span></button>`;
+        }).join("");
+        $("spGrid").querySelectorAll(".sp").forEach(el => {
+          el.onclick = () => { fIdx = Number(el.dataset.sidx); renderSplits(); };
+        });
+      }
     }
 
     function onGps(pos){
       const {latitude:lat, longitude:lon, accuracy, speed} = pos.coords;
       const now = performance.now();
-      const dt = lastMs ? Math.max(0.05, (now-lastMs)/1000) : 0.25;
-      lastMs = now; hz = Math.min(20, 1/dt);
+      const dt = lastMs ? Math.max(0.05, (now-lastMs)/1000) : 0.5;
+      lastMs = now;
+      pktCount += 1;
 
       $("gpsSt").className = "gps-ok";
-      $("gpsSt").textContent = `GPS ${hz.toFixed(1)}Hz ±${Math.round(accuracy)}m`;
+      $("gpsSt").textContent = `GPS #${pktCount} ±${Math.round(accuracy)}m`;
 
-      let kmh = (typeof speed==="number" && !Number.isNaN(speed) && speed>=0) ? speed*3.6 :
-                (lastPt ? (distM(lastPt.lat,lastPt.lon,lat,lon)/dt)*3.6 : 0);
-      if(kmh < 2.2 || accuracy > 15) kmh = 0;
+      let kmh = 0;
+      if(typeof speed==="number" && !Number.isNaN(speed) && speed>=0){
+        kmh = speed*3.6;
+      } else if(lastPt){
+        const d = distM(lastPt.lat, lastPt.lon, lat, lon);
+        // Abaikan lompatan titik kecil saat akurasi buruk (> 45m)
+        if(d > Math.max(1.5, accuracy * 0.25)) kmh = (d / dt) * 3.6;
+      }
+      if(kmh < 1.8) kmh = 0;
 
-      // Redam lonjakan sesaat antar titik GPS
-      targetKmh = targetKmh === 0 ? kmh : (targetKmh * 0.35 + kmh * 0.65);
-      if(targetKmh > topKmh) topKmh = targetKmh;
+      // Update langsung agar tidak terasa delay
+      nowKmh = kmh;
+      if(nowKmh > topKmh) topKmh = nowKmh;
 
-      const dM = (lastPt && kmh > 2.2 && accuracy <= 15) ? distM(lastPt.lat,lastPt.lon,lat,lon) : 0;
+      const dM = (lastPt && kmh > 1.8 && accuracy <= 50) ? distM(lastPt.lat, lastPt.lon, lat, lon) : 0;
 
       if(mode==="DRAG"){
         if(state==="ARMED" && kmh >= 3.0){ state="RUNNING"; t0=now; dist=pDist=pKmh=pSec=0; syncHudBtn(); }
@@ -278,12 +279,12 @@
         }
       } else if(mode==="LAP" && state==="RUNNING" && gate){
         const el=now-lapT0, dG=distM(lat,lon,gate.lat,gate.lon);
-        if(dG<12 && !inGate && el>4000){
+        if(dG<14 && !inGate && el>4000){
           inGate=true; laps++; lastLap=el/1000;
           const diff = bestLap===Infinity ? "BEST" : ((el-bestLap)<=0 ? `${((el-bestLap)/1000).toFixed(3)}s` : `+${((el-bestLap)/1000).toFixed(3)}s`);
           if(el<bestLap) bestLap=el; lapT0=now;
           summary=`Lap ${laps}: ${lastLap.toFixed(3)}s (${diff})`; $("log").textContent+=summary+"\n";
-        } else if(dG>=16) inGate=false;
+        } else if(dG>=18) inGate=false;
       } else if(mode==="BRAKE" && state!=="STANDBY"){
         dist+=dM;
         if(state==="ARMED" && kmh>=100){ state="RUNNING"; brkArmed=true; brkBase=dist; brkT0=now; syncHudBtn(); $("log").textContent="100 KM/H — Rem penuh sampai 0!"; }
@@ -293,39 +294,56 @@
           state="STANDBY"; brkArmed=false; syncHudBtn();
         }
       }
+
+      if(view==="HUD"){
+        $("spd").textContent = nowKmh.toFixed(1);
+        if(mode==="DRAG"){ $("v1").textContent = state==="RUNNING"?`${((now-t0)/1000).toFixed(3)}s`:"0.000s"; $("v2").textContent=`${dist.toFixed(1)}m`; }
+        else if(mode==="LAP"){ $("v1").textContent = bestLap===Infinity?"-":`${(bestLap/1000).toFixed(3)}s`; $("v2").textContent=String(laps); }
+        else if(mode==="BRAKE"){ $("v1").textContent = (state==="RUNNING"&&brkArmed)?`${((now-brkT0)/1000).toFixed(3)}s`:`${brkSec.toFixed(3)}s`; $("v2").textContent = (state==="RUNNING"&&brkArmed)?`${Math.max(0,dist-brkBase).toFixed(1)}m`:`${brkDist.toFixed(1)}m`; }
+        else { $("v1").textContent=topKmh.toFixed(1); $("v2").textContent=gNow.toFixed(2); }
+        $("v3").textContent=state;
+        renderSplits();
+      }
       lastPt={lat,lon};
     }
 
     function onGpsErr(err){
       $("gpsSt").className = "gps-w";
-      $("gpsSt").textContent = `GPS: ${err.message.toUpperCase()}`;
+      $("gpsSt").textContent = `GPS ERR: ${err.code}`;
+      if(view==="HUD") $("log").textContent = `GPS error (${err.code}): ${err.message}. Pastikan izin lokasi & GPS HP aktif.`;
     }
 
     function refreshGps(){
       if(!("geolocation" in navigator)){
         $("gpsSt").className = "gps-w";
-        $("gpsSt").textContent = "GPS: TIDAK DIDUKUNG";
+        $("gpsSt").textContent = "GPS: UNSUPPORTED";
         return;
       }
       if(watchId !== null){ navigator.geolocation.clearWatch(watchId); watchId = null; }
-      lastPt = null; lastMs = 0; targetKmh = 0; showKmh = 0;
+      lastPt = null; lastMs = 0; nowKmh = 0;
       $("gpsSt").className = "gps-w";
       $("gpsSt").textContent = "GPS: REFRESH...";
-      if(view === "HUD") $("log").textContent = "Menyegarkan sinyal GPS...";
-      watchId = navigator.geolocation.watchPosition(onGps, onGpsErr, {enableHighAccuracy:true, maximumAge:0, timeout:6000});
+      if(view==="HUD"){ $("spd").textContent = "0.0"; $("log").textContent = "Meminta posisi GPS baru..."; }
+      const opts = {enableHighAccuracy:true, maximumAge:0, timeout:10000};
+      navigator.geolocation.getCurrentPosition(onGps, onGpsErr, opts);
+      watchId = navigator.geolocation.watchPosition(onGps, onGpsErr, opts);
     }
 
     function bindImu(){
-      let gSmooth = 0;
       window.addEventListener("devicemotion", e=>{
         const a=e.acceleration||e.accelerationIncludingGravity;
         if(!a||a.x===null) return;
         const mag=Math.hypot(a.x||0,a.y||0,a.z||0);
-        const rawG = e.acceleration ? mag/9.81 : Math.max(0,(mag-9.81)/9.81);
-        gSmooth = gSmooth * 0.75 + rawG * 0.25;
-        gNow = gSmooth < 0.04 ? 0 : gSmooth;
+        gNow = e.acceleration ? mag/9.81 : Math.max(0,(mag-9.81)/9.81);
+        if(gNow < 0.05) gNow = 0;
+        $("imuSt").textContent = `G:${gNow.toFixed(2)} | LEAN:${(rawLean-leanZero).toFixed(1)}°`;
       },{passive:true});
-      window.addEventListener("deviceorientation", e=>{ if(typeof e.gamma==="number") rawLean=e.gamma; },{passive:true});
+      window.addEventListener("deviceorientation", e=>{
+        if(typeof e.gamma==="number"){
+          rawLean=e.gamma;
+          $("imuSt").textContent = `G:${gNow.toFixed(2)} | LEAN:${(rawLean-leanZero).toFixed(1)}°`;
+        }
+      },{passive:true});
     }
 
     async function askImu(){
@@ -333,29 +351,7 @@
         await DeviceMotionEvent.requestPermission();
         if(typeof DeviceOrientationEvent!=="undefined" && typeof DeviceOrientationEvent.requestPermission==="function") await DeviceOrientationEvent.requestPermission();
       }
-      bindImu(); $("log").textContent="Sensor IMU & Lean aktif.";
-    }
-
-    function loop(now){
-      showKmh += (targetKmh - showKmh) * 0.28;
-      if(Math.abs(showKmh) < 0.08) showKmh = 0;
-
-      const spdStr = showKmh.toFixed(1);
-      if(spdStr !== lastSpdStr){ lastSpdStr = spdStr; if(view==="HUD") $("spd").textContent = spdStr; }
-
-      const lean = (rawLean - leanZero).toFixed(1);
-      const imuStr = `G:${gNow.toFixed(2)} | LEAN:${lean}°`;
-      if(imuStr !== lastImuStr){ lastImuStr = imuStr; $("imuSt").textContent = imuStr; }
-
-      if(view==="HUD"){
-        if(mode==="DRAG"){ $("v1").textContent = state==="RUNNING"?`${((now-t0)/1000).toFixed(3)}s`:"0.000s"; $("v2").textContent=`${dist.toFixed(1)}m`; }
-        else if(mode==="LAP"){ $("v1").textContent = bestLap===Infinity?"-":`${(bestLap/1000).toFixed(3)}s`; $("v2").textContent=String(laps); }
-        else if(mode==="BRAKE"){ $("v1").textContent = (state==="RUNNING"&&brkArmed)?`${((now-brkT0)/1000).toFixed(3)}s`:`${brkSec.toFixed(3)}s`; $("v2").textContent = (state==="RUNNING"&&brkArmed)?`${Math.max(0,dist-brkBase).toFixed(1)}m`:`${brkDist.toFixed(1)}m`; }
-        else { $("v1").textContent=topKmh.toFixed(1); $("v2").textContent=gNow.toFixed(2); }
-        $("v3").textContent=state;
-        renderSplits(false);
-      }
-      requestAnimationFrame(loop);
+      bindImu(); if(view==="HUD") $("log").textContent="Sensor IMU & Lean aktif.";
     }
 
     $("bGpsRef").onclick=refreshGps;
@@ -363,14 +359,14 @@
     $("fBox").onclick=()=>moveDir(1);
     $("pUp").onclick=()=>moveDir(-1); $("pDn").onclick=()=>moveDir(1); $("pLt").onclick=()=>moveDir(-1); $("pRt").onclick=()=>moveDir(1);
     $("bShare").onclick=async()=>{
-      const txt=(summary||$("log").textContent)+` | ${showKmh.toFixed(1)} KM/H`;
+      const txt=(summary||$("log").textContent)+` | ${nowKmh.toFixed(1)} KM/H`;
       if(navigator.share){ try{await navigator.share({text:txt});return;}catch(_){} }
       try{await navigator.clipboard.writeText(txt);alert("Hasil disalin.");}catch(_){alert(txt);}
     };
 
     refreshGps();
     if(typeof DeviceMotionEvent==="undefined" || typeof DeviceMotionEvent.requestPermission!=="function") bindImu();
-    openMenu(); requestAnimationFrame(loop);
+    openMenu();
   </script>
 </body>
 </html>
